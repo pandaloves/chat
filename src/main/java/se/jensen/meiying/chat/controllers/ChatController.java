@@ -135,18 +135,10 @@ public class ChatController {
         String senderId = savedMessage.getSender().getId().toString();
 
         System.out.println(" WS: Sending to receiver ID: " + receiverId);
-        messagingTemplate.convertAndSendToUser(
-                receiverId,
-                "/queue/private",
-                response
-        );
 
         System.out.println(" WS: Sending to sender ID: " + senderId);
-        messagingTemplate.convertAndSendToUser(
-                senderId,
-                "/queue/private",
-                response
-        );
+
+        messagingTemplate.convertAndSend("/topic/public", response);
 
         System.out.println(" WS: Private message saved with ID " + savedMessage.getId());
     }
@@ -166,20 +158,7 @@ public class ChatController {
                 ChatMessageDTO response = convertToDTO(updatedMessage);
                 response.setType("MESSAGE_EDIT");
 
-                if (updatedMessage.getMessageType() == Message.MessageType.PUBLIC) {
-                    messagingTemplate.convertAndSend("/topic/public", response);
-                } else {
-                    messagingTemplate.convertAndSendToUser(
-                            updatedMessage.getSender().getId().toString(),
-                            "/queue/private",
-                            response
-                    );
-                    messagingTemplate.convertAndSendToUser(
-                            updatedMessage.getReceiver().getId().toString(),
-                            "/queue/private",
-                            response
-                    );
-                }
+                messagingTemplate.convertAndSend("/topic/public", response);
             }
         } catch (Exception e) {
             Map<String, String> error = Map.of(
@@ -210,20 +189,7 @@ public class ChatController {
                     response.setType("MESSAGE_DELETE");
                     response.setContent("[This message was deleted]");
 
-                    if (deletedMessage.getMessageType() == Message.MessageType.PUBLIC) {
-                        messagingTemplate.convertAndSend("/topic/public", response);
-                    } else {
-                        messagingTemplate.convertAndSendToUser(
-                                deletedMessage.getSender().getId().toString(),
-                                "/queue/private",
-                                response
-                        );
-                        messagingTemplate.convertAndSendToUser(
-                                deletedMessage.getReceiver().getId().toString(),
-                                "/queue/private",
-                                response
-                        );
-                    }
+                    messagingTemplate.convertAndSend("/topic/public", response);
                 }
             }
         } catch (Exception e) {
