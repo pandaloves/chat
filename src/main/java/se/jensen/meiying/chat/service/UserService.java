@@ -19,16 +19,23 @@ public class UserService {
         if (userRepository.existsByUsername(user.getUsername())) {
             throw new RuntimeException("Username already exists");
         }
+
+        user.setIsOnline(false);
+        user.setIsDeleted(false);
+
         return userRepository.save(user);
     }
 
     public User login(String username, String password) {
-        Optional<User> user = userRepository.findByUsernameAndIsDeletedFalse(username);
-        if (user.isPresent() && user.get().getPassword().equals(password)) {
-            user.get().setIsOnline(true);
-            return userRepository.save(user.get());
+        User user = userRepository.findByUsernameAndIsDeletedFalse(username)
+                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
+
+        if (!user.getPassword().equals(password)) {
+            throw new RuntimeException("Invalid credentials");
         }
-        throw new RuntimeException("Invalid credentials");
+
+        user.setIsOnline(true);
+        return userRepository.save(user);
     }
 
     public void logout(Long userId) {

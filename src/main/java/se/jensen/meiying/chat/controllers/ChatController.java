@@ -26,8 +26,6 @@ public class ChatController {
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
 
-    // ========== REST ENDPOINTS ==========
-
     @GetMapping("/public")
     public ResponseEntity<List<Message>> getPublicMessages() {
         List<Message> messages = messageService.getPublicMessages();
@@ -121,6 +119,9 @@ public class ChatController {
 
     @MessageMapping("/chat.private")
     public void sendPrivateMessage(ChatMessageDTO chatMessage) {
+        System.out.println(" WS: Private message");
+        System.out.println("   From: " + chatMessage.getSender());
+        System.out.println("   To: " + chatMessage.getReceiver());
 
         Message savedMessage = messageService.savePrivateMessage(
                 Long.parseLong(chatMessage.getSender()),
@@ -131,20 +132,24 @@ public class ChatController {
         ChatMessageDTO response = convertToDTO(savedMessage);
         response.setType("PRIVATE");
 
-        String receiverUsername = savedMessage.getReceiver().getUsername();
-        String senderUsername = savedMessage.getSender().getUsername();
+        String receiverId = savedMessage.getReceiver().getId().toString();
+        String senderId = savedMessage.getSender().getId().toString();
 
+        System.out.println(" WS: Sending to receiver ID: " + receiverId);
         messagingTemplate.convertAndSendToUser(
-                receiverUsername,
+                receiverId,
                 "/queue/private",
                 response
         );
 
+        System.out.println(" WS: Sending to sender ID: " + senderId);
         messagingTemplate.convertAndSendToUser(
-                senderUsername,
+                senderId,
                 "/queue/private",
                 response
         );
+
+        System.out.println(" WS: Private message saved with ID " + savedMessage.getId());
     }
 
     @MessageMapping("/chat.edit")
