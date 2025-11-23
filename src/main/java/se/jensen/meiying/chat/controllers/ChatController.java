@@ -121,6 +121,7 @@ public class ChatController {
 
     @MessageMapping("/chat.private")
     public void sendPrivateMessage(ChatMessageDTO chatMessage) {
+
         Message savedMessage = messageService.savePrivateMessage(
                 Long.parseLong(chatMessage.getSender()),
                 Long.parseLong(chatMessage.getReceiver()),
@@ -130,14 +131,17 @@ public class ChatController {
         ChatMessageDTO response = convertToDTO(savedMessage);
         response.setType("PRIVATE");
 
+        String receiverUsername = savedMessage.getReceiver().getUsername();
+        String senderUsername = savedMessage.getSender().getUsername();
+
         messagingTemplate.convertAndSendToUser(
-                chatMessage.getReceiver(),
+                receiverUsername,
                 "/queue/private",
                 response
         );
 
         messagingTemplate.convertAndSendToUser(
-                chatMessage.getSender(),
+                senderUsername,
                 "/queue/private",
                 response
         );

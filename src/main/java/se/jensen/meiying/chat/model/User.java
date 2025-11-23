@@ -55,7 +55,6 @@ public class User {
         this.username = "deleted_user_" + this.id;
     }
 
-    // Getters and Setters
     public Long getId() {
         return id;
     }
