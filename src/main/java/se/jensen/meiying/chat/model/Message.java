@@ -1,5 +1,7 @@
 package se.jensen.meiying.chat.model;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDateTime;
@@ -11,12 +13,14 @@ public class Message {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sender_id", nullable = false)
+    @ManyToOne
+    @JoinColumn(name = "sender_id")
+    @JsonBackReference("user-sent")
     private User sender;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne
     @JoinColumn(name = "receiver_id")
+    @JsonBackReference("user-received")
     private User receiver;
 
     @Column(nullable = false, columnDefinition = "TEXT")
@@ -104,4 +108,36 @@ public class Message {
 
     public Boolean getIsDeleted() { return isDeleted; }
     public void setIsDeleted(Boolean isDeleted) { this.isDeleted = isDeleted; }
+
+    @Transient
+    @JsonProperty("senderId")
+    private Long senderId;
+
+    @Transient
+    @JsonProperty("senderUsername")
+    private String senderUsername;
+
+    @Transient
+    @JsonProperty("receiverId")
+    private Long receiverId;
+
+    @Transient
+    @JsonProperty("receiverUsername")
+    private String receiverUsername;
+
+    public Long getSenderId() {
+        return senderId != null ? senderId : (sender != null ? sender.getId() : null);
+    }
+
+    public String getSenderUsername() {
+        return senderUsername != null ? senderUsername : (sender != null ? sender.getUsername() : null);
+    }
+
+    public Long getReceiverId() {
+        return receiverId != null ? receiverId : (receiver != null ? receiver.getId() : null);
+    }
+
+    public String getReceiverUsername() {
+        return receiverUsername != null ? receiverUsername : (receiver != null ? receiver.getUsername() : null);
+    }
 }

@@ -1,5 +1,6 @@
 package se.jensen.meiying.chat.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDateTime;
@@ -31,11 +32,12 @@ public class User {
     private Boolean isDeleted = false;
 
     @OneToMany(mappedBy = "sender", cascade = CascadeType.ALL)
+    @JsonIgnore
     private List<Message> sentMessages = new ArrayList<>();
 
     @OneToMany(mappedBy = "receiver", cascade = CascadeType.ALL)
+    @JsonIgnore
     private List<Message> receivedMessages = new ArrayList<>();
-
     public User() {
         this.createdAt = LocalDateTime.now();
         this.isDeleted = false;
