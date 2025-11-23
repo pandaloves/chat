@@ -14,7 +14,6 @@ import org.springframework.stereotype.Controller;
 import java.util.List;
 import java.util.Map;
 
-@Controller
 @RestController
 @RequestMapping("/api/messages")
 @CrossOrigin(origins = "http://localhost:3000")
