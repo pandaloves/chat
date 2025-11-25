@@ -188,44 +188,50 @@ public class ChatController {
             Long messageId = Long.valueOf(payload.get("messageId").toString());
             Long userId = Long.valueOf(payload.get("userId").toString());
 
+            System.out.println("WS: Processing message deletion");
+            System.out.println("   Message ID: " + messageId);
+            System.out.println("   User ID: " + userId);
+
+            Message messageToDelete = messageService.getMessageById(messageId)
+                    .orElseThrow(() -> new RuntimeException("Message not found"));
+
+            // Check authorization
+            if (!messageToDelete.getSender().getId().equals(userId)) {
+                throw new RuntimeException("Unauthorized to delete this message");
+            }
+
             boolean deleted = messageService.deleteMessage(messageId, userId);
+
             if (deleted) {
-                Message deletedMessage = messageService.getMessageById(messageId)
-                        .orElse(null);
+                ChatMessageDTO response = convertToDTO(messageToDelete);
+                response.setType("MESSAGE_DELETE");
+                response.setContent("[This message was deleted]");
 
-                if (deletedMessage != null) {
-                    ChatMessageDTO response = convertToDTO(deletedMessage);
-                    response.setType("MESSAGE_DELETE");
-                    response.setContent("[This message was deleted]");
-                    System.out.println("WS: Broadcasting message deletion for message ID: " + messageId);
+                System.out.println("WS: Message deleted successfully. Type: " + messageToDelete.getMessageType());
 
-                    if (deletedMessage.getMessageType() == Message.MessageType.PUBLIC) {
-                        messagingTemplate.convertAndSend("/topic/public", response);
-                        System.out.println("WS: Public message deletion broadcast to /topic/public");
-                    }
-                    else if (deletedMessage.getMessageType() == Message.MessageType.PRIVATE) {
-                        messagingTemplate.convertAndSendToUser(
-                                deletedMessage.getSender().getId().toString(),
-                                "/queue/messages",
-                                response
-                        );
-                        if (deletedMessage.getReceiver() != null) {
-                            messagingTemplate.convertAndSendToUser(
-                                    deletedMessage.getReceiver().getId().toString(),
-                                    "/queue/messages",
-                                    response
-                            );
-                        }
-                        System.out.println("WS: Private message deletion sent to both users via /queue/messages");
-                    }
+                if (messageToDelete.getMessageType() == Message.MessageType.PUBLIC) {
+                    messagingTemplate.convertAndSend("/topic/public", response);
+                    System.out.println("WS: Public deletion broadcast to /topic/public");
+                } else {
+                    // Private message - send to both participants
+                    String senderId = messageToDelete.getSender().getId().toString();
+                    String receiverId = messageToDelete.getReceiver().getId().toString();
+
+                    messagingTemplate.convertAndSendToUser(senderId, "/queue/private", response);
+                    messagingTemplate.convertAndSendToUser(receiverId, "/queue/private", response);
+
+                    System.out.println("WS: Private deletion sent to sender: " + senderId + " and receiver: " + receiverId);
                 }
             }
         } catch (Exception e) {
             System.err.println("WS: Error deleting message: " + e.getMessage());
+            e.printStackTrace();
+
             Map<String, String> error = Map.of(
                     "type", "ERROR",
                     "message", e.getMessage()
             );
+
             messagingTemplate.convertAndSendToUser(
                     payload.get("userId").toString(),
                     "/queue/errors",
@@ -233,7 +239,6 @@ public class ChatController {
             );
         }
     }
-
 
     private ChatMessageDTO convertToDTO(Message message) {
         ChatMessageDTO dto = new ChatMessageDTO();
