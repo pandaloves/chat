@@ -80,6 +80,22 @@ public class ChatController {
         }
     }
 
+    @DeleteMapping("/{messageId}")
+    public ResponseEntity<?> deleteMessage(
+            @PathVariable Long messageId,
+            @RequestHeader("X-User-Id") Long userId) {
+        try {
+            boolean deleted = messageService.deleteMessage(messageId, userId);
+            if (deleted) {
+                return ResponseEntity.ok().body("Message deleted successfully");
+            } else {
+                return ResponseEntity.badRequest().body("Failed to delete message");
+            }
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     @PostMapping("/read/{userId}")
     public ResponseEntity<Void> markMessagesAsRead(@PathVariable Long userId) {
         messageService.markMessagesAsRead(userId);
@@ -118,23 +134,14 @@ public class ChatController {
         String receiverId = savedMessage.getReceiver().getId().toString();
         String senderId = savedMessage.getSender().getId().toString();
 
-        System.out.println(" WS: Sending private message to both users");
+        System.out.println(" WS: Sending to receiver ID: " + receiverId);
 
-        messagingTemplate.convertAndSendToUser(
-                senderId,
-                "/queue/messages",
-                response
-        );
+        System.out.println(" WS: Sending to sender ID: " + senderId);
 
-        messagingTemplate.convertAndSendToUser(
-                receiverId,
-                "/queue/messages",
-                response
-        );
+        messagingTemplate.convertAndSend("/topic/public", response);
 
         System.out.println(" WS: Private message saved with ID " + savedMessage.getId());
     }
-
 
     @MessageMapping("/chat.edit")
     public void editMessageWebSocket(Map<String, Object> payload) {
@@ -152,6 +159,38 @@ public class ChatController {
                 response.setType("MESSAGE_EDIT");
 
                 messagingTemplate.convertAndSend("/topic/public", response);
+            }
+        } catch (Exception e) {
+            Map<String, String> error = Map.of(
+                    "type", "ERROR",
+                    "message", e.getMessage()
+            );
+            messagingTemplate.convertAndSendToUser(
+                    payload.get("userId").toString(),
+                    "/queue/errors",
+                    error
+            );
+        }
+    }
+
+    @MessageMapping("/chat.delete")
+    public void deleteMessageWebSocket(Map<String, Object> payload) {
+        try {
+            Long messageId = Long.valueOf(payload.get("messageId").toString());
+            Long userId = Long.valueOf(payload.get("userId").toString());
+
+            boolean deleted = messageService.deleteMessage(messageId, userId);
+            if (deleted) {
+                Message deletedMessage = messageService.getMessageById(messageId)
+                        .orElse(null);
+
+                if (deletedMessage != null) {
+                    ChatMessageDTO response = convertToDTO(deletedMessage);
+                    response.setType("MESSAGE_DELETE");
+                    response.setContent("[This message was deleted]");
+
+                    messagingTemplate.convertAndSend("/topic/public", response);
+                }
             }
         } catch (Exception e) {
             Map<String, String> error = Map.of(
