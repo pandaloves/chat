@@ -80,22 +80,6 @@ public class ChatController {
         }
     }
 
-    @DeleteMapping("/{messageId}")
-    public ResponseEntity<?> deleteMessage(
-            @PathVariable Long messageId,
-            @RequestHeader("X-User-Id") Long userId) {
-        try {
-            boolean deleted = messageService.deleteMessage(messageId, userId);
-            if (deleted) {
-                return ResponseEntity.ok().body("Message deleted successfully");
-            } else {
-                return ResponseEntity.badRequest().body("Failed to delete message");
-            }
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
     @PostMapping("/read/{userId}")
     public ResponseEntity<Void> markMessagesAsRead(@PathVariable Long userId) {
         messageService.markMessagesAsRead(userId);
@@ -181,59 +165,6 @@ public class ChatController {
             );
         }
     }
-
-    @MessageMapping("/chat.delete")
-    public void deleteMessageWebSocket(Map<String, Object> payload) {
-        try {
-            Long messageId = Long.valueOf(payload.get("messageId").toString());
-            Long userId = Long.valueOf(payload.get("userId").toString());
-
-            boolean deleted = messageService.deleteMessage(messageId, userId);
-            if (deleted) {
-                Message deletedMessage = messageService.getMessageById(messageId)
-                        .orElse(null);
-
-                if (deletedMessage != null) {
-                    ChatMessageDTO response = convertToDTO(deletedMessage);
-                    response.setType("MESSAGE_DELETE");
-                    response.setContent("[This message was deleted]");
-                    System.out.println("WS: Broadcasting message deletion for message ID: " + messageId);
-
-                    if (deletedMessage.getMessageType() == Message.MessageType.PUBLIC) {
-                        messagingTemplate.convertAndSend("/topic/public", response);
-                        System.out.println("WS: Public message deletion broadcast to /topic/public");
-                    }
-                    else if (deletedMessage.getMessageType() == Message.MessageType.PRIVATE) {
-                        messagingTemplate.convertAndSendToUser(
-                                deletedMessage.getSender().getId().toString(),
-                                "/queue/messages",
-                                response
-                        );
-                        if (deletedMessage.getReceiver() != null) {
-                            messagingTemplate.convertAndSendToUser(
-                                    deletedMessage.getReceiver().getId().toString(),
-                                    "/queue/messages",
-                                    response
-                            );
-                        }
-                        System.out.println("WS: Private message deletion sent to both users via /queue/messages");
-                    }
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("WS: Error deleting message: " + e.getMessage());
-            Map<String, String> error = Map.of(
-                    "type", "ERROR",
-                    "message", e.getMessage()
-            );
-            messagingTemplate.convertAndSendToUser(
-                    payload.get("userId").toString(),
-                    "/queue/errors",
-                    error
-            );
-        }
-    }
-
 
     private ChatMessageDTO convertToDTO(Message message) {
         ChatMessageDTO dto = new ChatMessageDTO();
