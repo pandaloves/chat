@@ -2,7 +2,7 @@ package se.jensen.meiying.chat.service;
 
 import se.jensen.meiying.chat.model.User;
 import se.jensen.meiying.chat.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import se.jensen.meiying.chat.controllers.UserEventController;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -12,18 +12,24 @@ import java.util.Optional;
 @Transactional
 public class UserService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final UserEventController userEventController;
+
+    public UserService(UserRepository userRepository, UserEventController userEventController) {
+        this.userRepository = userRepository;
+        this.userEventController = userEventController;
+    }
 
     public User register(User user) {
         if (userRepository.existsByUsername(user.getUsername())) {
             throw new RuntimeException("Username already exists");
         }
 
-        user.setIsOnline(false);
+        user.setIsOnline(true);
         user.setIsDeleted(false);
-
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        userEventController.broadcastUserUpdate(saved);
+        return saved;
     }
 
     public User login(String username, String password) {
@@ -35,11 +41,19 @@ public class UserService {
         }
 
         user.setIsOnline(true);
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        userEventController.broadcastUserOnline(saved);
+        return saved;
     }
 
     public void logout(Long userId) {
-        userRepository.updateOnlineStatus(userId, false);
+        Optional<User> userOptional = userRepository.findById(userId);
+        if (userOptional.isPresent()) {
+            User user = userOptional.get();
+            user.setIsOnline(false);
+            User savedUser = userRepository.save(user);
+            userEventController.broadcastUserOffline(savedUser);
+        }
     }
 
     public List<User> getOnlineUsers() {
@@ -63,7 +77,7 @@ public class UserService {
         if (user.isPresent() && !user.get().getIsDeleted()) {
             if (userId.equals(requestingUserId)) {
                 userRepository.softDeleteUser(userId);
-
+                userEventController.broadcastUserDelete(userId);
                 return true;
             }
         }
@@ -74,8 +88,8 @@ public class UserService {
     public boolean hardDeleteUser(Long userId, Long requestingUserId) {
         Optional<User> user = userRepository.findById(userId);
         if (user.isPresent()) {
-
             userRepository.deleteById(userId);
+            userEventController.broadcastUserDelete(userId);
             return true;
         }
         return false;
