@@ -50,6 +50,10 @@ public class Message {
         PUBLIC, PRIVATE
     }
 
+    @Column(name = "sender_username")
+    private String senderUsername;
+
+
     public Message() {
         this.timestamp = LocalDateTime.now();
         this.isDeleted = false;
@@ -58,6 +62,7 @@ public class Message {
     public Message(User sender, String content, MessageType messageType) {
         this();
         this.sender = sender;
+        this.senderUsername = sender.getUsername();
         this.content = content;
         this.originalContent = content;
         this.messageType = messageType;
@@ -114,10 +119,6 @@ public class Message {
     private Long senderId;
 
     @Transient
-    @JsonProperty("senderUsername")
-    private String senderUsername;
-
-    @Transient
     @JsonProperty("receiverId")
     private Long receiverId;
 
@@ -131,6 +132,10 @@ public class Message {
 
     public String getSenderUsername() {
         return senderUsername != null ? senderUsername : (sender != null ? sender.getUsername() : null);
+    }
+
+    public void setSenderUsername(String senderUsername) {
+        this.senderUsername = senderUsername;
     }
 
     public Long getReceiverId() {
